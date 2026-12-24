@@ -117,3 +117,7 @@ MyPgVectorStore/
 ## Referências
 
 - [Vídeo de referência sobre embeddings com Ollama](https://www.youtube.com/watch?v=RSpZ9y8JkzA)
+
+## Licença
+
+[MIT](LICENSE).
