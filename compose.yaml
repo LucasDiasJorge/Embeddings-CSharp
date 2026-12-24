@@ -1,0 +1,38 @@
+# Infraestrutura local: Postgres com pgvector e Ollama.
+# As portas só escutam em 127.0.0.1. A credencial é de exemplo; não use fora da sua máquina.
+name: embeddings
+
+services:
+  postgres:
+    image: pgvector/pgvector:0.8.3-pg17
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: Inventory
+    ports:
+      - "127.0.0.1:5432:5432"
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      # -h localhost: durante a inicialização o Postgres só atende pelo socket.
+      test: ["CMD-SHELL", "pg_isready -h localhost -U postgres -d Inventory"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+  # Só é necessário para a busca semântica e para os exemplos.
+  ollama:
+    image: ollama/ollama:0.40.25
+    ports:
+      - "127.0.0.1:11434:11434"
+    volumes:
+      - ollama-data:/root/.ollama
+    healthcheck:
+      test: ["CMD", "ollama", "list"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+volumes:
+  postgres-data:
+  ollama-data:
