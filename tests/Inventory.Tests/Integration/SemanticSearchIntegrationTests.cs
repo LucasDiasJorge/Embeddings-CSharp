@@ -30,7 +30,14 @@ namespace Inventory.Tests.Integration;
 [Trait("Category", "Integration")]
 public class SemanticSearchIntegrationTests(ITestOutputHelper output)
 {
-    private const string Host = "Host=localhost;Port=5432;Username=root;Password=root";
+    /// <summary>Aponta o teste para outro Postgres. O padrão é a credencial do compose.yaml.</summary>
+    private const string PostgresVariable = "INVENTORY_TEST_POSTGRES";
+
+    private static readonly string Postgres =
+        Environment.GetEnvironmentVariable(PostgresVariable) is { Length: > 0 } custom
+            ? custom
+            : "Host=localhost;Port=5432;Username=postgres;Password=postgres";
+
     private const string TestDatabase = "inventory_integration_test";
     private const string OllamaEndpoint = "http://localhost:11434";
     private const string Model = "qwen3-embedding:4b";
@@ -115,7 +122,7 @@ public class SemanticSearchIntegrationTests(ITestOutputHelper output)
         var configuration = new ConfigurationBuilder()
             .AddInMemoryCollection(new Dictionary<string, string?>
             {
-                ["ConnectionStrings:DefaultConnection"] = $"{Host};Database={TestDatabase}",
+                ["ConnectionStrings:DefaultConnection"] = ConnectionStringFor(TestDatabase),
                 ["Embeddings:Enabled"] = "true",
                 ["Embeddings:Endpoint"] = OllamaEndpoint,
                 ["Embeddings:Model"] = Model,
@@ -129,17 +136,21 @@ public class SemanticSearchIntegrationTests(ITestOutputHelper output)
             .BuildServiceProvider();
     }
 
+    private static string ConnectionStringFor(string database) =>
+        new NpgsqlConnectionStringBuilder(Postgres) { Database = database }.ConnectionString;
+
     /// <summary>Devolve o motivo de pular, ou null quando a infraestrutura está disponível.</summary>
     private static async Task<string?> ProbeAsync()
     {
         try
         {
-            await using var connection = new NpgsqlConnection($"{Host};Database=postgres");
+            await using var connection = new NpgsqlConnection(ConnectionStringFor("postgres"));
             await connection.OpenAsync();
         }
         catch (Exception error)
         {
-            return $"Postgres indisponível em localhost:5432 ({error.GetType().Name}).";
+            return $"Postgres indisponível ({error.GetType().Name}). Suba o do compose.yaml ou " +
+                   $"informe outro em {PostgresVariable}.";
         }
 
         try
@@ -161,7 +172,7 @@ public class SemanticSearchIntegrationTests(ITestOutputHelper output)
     {
         await DropDatabaseAsync();
 
-        await using var connection = new NpgsqlConnection($"{Host};Database=postgres");
+        await using var connection = new NpgsqlConnection(ConnectionStringFor("postgres"));
         await connection.OpenAsync();
         await using var create = new NpgsqlCommand($"CREATE DATABASE {TestDatabase}", connection);
         await create.ExecuteNonQueryAsync();
@@ -171,7 +182,7 @@ public class SemanticSearchIntegrationTests(ITestOutputHelper output)
     {
         NpgsqlConnection.ClearAllPools();
 
-        await using var connection = new NpgsqlConnection($"{Host};Database=postgres");
+        await using var connection = new NpgsqlConnection(ConnectionStringFor("postgres"));
         await connection.OpenAsync();
         await using var drop = new NpgsqlCommand(
             $"DROP DATABASE IF EXISTS {TestDatabase} WITH (FORCE)", connection);
