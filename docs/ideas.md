@@ -521,7 +521,7 @@ de rollback e uma explicação clara de quais decisões continuam sob responsabi
 
 ## Ideias de Extensão para Este Repositório
 
-- Endpoint de busca por similaridade sobre `Recomendation`/produtos com filtro por categoria/preço.
+- Endpoint de busca por similaridade sobre `Recommendation`/produtos com filtro por categoria/preço.
   - Definir contrato de API (filtros, paginação, score mínimo).
   - Incluir payload com item, score e justificativa textual curta.
   - Adicionar validação de `top`, timeout de embedding e resposta explícita para índice desabilitado.

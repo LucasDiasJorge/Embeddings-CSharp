@@ -5,16 +5,16 @@ namespace ProductSearch.Data;
 
 public class AppDbContext(DbContextOptions options) : DbContext(options)
 {
-    public DbSet<Recomendation> Recomendations { get; set; } = null!;
+    public DbSet<Recommendation> Recommendations { get; set; } = null!;
     public DbSet<Product> Products { get; set; } = null!;
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         modelBuilder.HasPostgresExtension("vector");
 
-        modelBuilder.Entity<Recomendation>(entity =>
+        modelBuilder.Entity<Recommendation>(entity =>
         {
-            entity.ToTable("recomendations");
+            entity.ToTable("recommendations");
             entity.HasKey(x => x.Id);
             entity.Property(x => x.Id).HasColumnName("id").UseIdentityAlwaysColumn();
             entity.Property(e => e.ProductId).HasColumnName("product_id");

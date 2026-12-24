@@ -9,6 +9,9 @@ using OllamaSharp;
 using Pgvector;
 using Pgvector.EntityFrameworkCore;
 
+const string QueryInstruction =
+    "Dada uma pergunta de um cliente, recupere os produtos do catálogo que atendem ao que ele procura.";
+
 var builder = WebApplication.CreateBuilder(args);
 
 var connectionString = builder.Configuration.GetConnectionString("DefaultConnection")
@@ -33,17 +36,17 @@ if (app.Environment.IsDevelopment())
 
 app.MapGet("/", () => "Hello World!");
 
-app.MapGet("/v1/seed", async (AppDbContext context, OllamaApiClient ollama) =>
+app.MapPost("/v1/seed", async (AppDbContext context, OllamaApiClient ollama) =>
 {
     // Só embeda produtos que ainda não têm recomendação, pra rodar o seed várias vezes sem duplicar.
     var pendingProducts = await context.Products
-        .Where(p => !context.Recomendations.Any(r => r.ProductId == p.Id))
+        .Where(p => !context.Recommendations.Any(r => r.ProductId == p.Id))
         .ToListAsync();
 
     foreach (var product in pendingProducts)
     {
-        var recomendation = await CreateRecomendationAsync(product, ollama);
-        await context.Recomendations.AddAsync(recomendation);
+        var recommendation = await CreateRecommendationAsync(product, ollama);
+        await context.Recommendations.AddAsync(recommendation);
     }
     await context.SaveChangesAsync();
 
@@ -68,11 +71,11 @@ app.MapPost("/v1/products", async (AppDbContext context, OllamaApiClient ollama,
     await context.Products.AddAsync(newProduct);
     await context.SaveChangesAsync(); // precisa do Id gerado antes de vincular a recomendação
 
-    var recomendation = await CreateRecomendationAsync(newProduct, ollama);
-    await context.Recomendations.AddAsync(recomendation);
+    var recommendation = await CreateRecommendationAsync(newProduct, ollama);
+    await context.Recommendations.AddAsync(recommendation);
     await context.SaveChangesAsync();
 
-    return Results.Ok(recomendation);
+    return Results.Ok(recommendation);
 });
 
 app.MapPost("/v1/prompt", async (QuestionViewModel question, AppDbContext context, OllamaApiClient ollama, int top = 3) =>
@@ -83,11 +86,12 @@ app.MapPost("/v1/prompt", async (QuestionViewModel question, AppDbContext contex
     }
 
     var service = ollama.AsTextEmbeddingGenerationService();
-    var promptOtimizado = $"Represent this sentence for searching relevant passages: {question.Prompt}";
-    var embeddings = await service.GenerateEmbeddingAsync(promptOtimizado);
+    // Formato que o Qwen3-Embedding espera, e só na pergunta: o texto do produto vai cru.
+    var instructedPrompt = $"Instruct: {QueryInstruction}\nQuery: {question.Prompt}";
+    var embeddings = await service.GenerateEmbeddingAsync(instructedPrompt);
     var queryVector = new Vector(embeddings.ToArray());
 
-    var recomendations = await context.Recomendations
+    var recommendations = await context.Recommendations
         .AsNoTracking()
         .Join(context.Products, r => r.ProductId, p => p.Id, (r, p) => new { r, p })
         .OrderBy(x => x.r.Embedding.CosineDistance(queryVector))
@@ -102,7 +106,7 @@ app.MapPost("/v1/prompt", async (QuestionViewModel question, AppDbContext contex
         })
         .ToListAsync();
 
-    return Results.Ok(recomendations);
+    return Results.Ok(recommendations);
 });
 
 app.Run();
@@ -112,12 +116,12 @@ app.Run();
 static string BuildEmbeddingText(Product product) =>
     $"{product.Title}\nCategoria: {product.Category}\n{product.Summary}\n{product.Description}";
 
-static async Task<Recomendation> CreateRecomendationAsync(Product product, OllamaApiClient ollama)
+static async Task<Recommendation> CreateRecommendationAsync(Product product, OllamaApiClient ollama)
 {
     var service = ollama.AsTextEmbeddingGenerationService();
     var embeddings = await service.GenerateEmbeddingAsync(BuildEmbeddingText(product));
 
-    return new Recomendation
+    return new Recommendation
     {
         ProductId = product.Id,
         Title = product.Title,

@@ -2,7 +2,7 @@
 
 namespace ProductSearch.Models;
 
-public class Recomendation
+public class Recommendation
 {
     public int Id { get; set; }
     public int? ProductId { get; set; }

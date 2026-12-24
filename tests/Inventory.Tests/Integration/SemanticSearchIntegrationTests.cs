@@ -22,8 +22,8 @@ namespace Inventory.Tests.Integration;
 /// chega ao banco. Este prova — e prova a parte que mais importa: que a busca acha por
 /// <b>sentido</b>, não por palavra igual.
 /// <para>
-/// Se Postgres ou Ollama não estiverem no ar, o teste sai sem falhar e diz o porquê na
-/// saída, para que <c>dotnet test</c> continue verde numa máquina limpa. Rode
+/// Se Postgres ou Ollama não estiverem no ar, o teste aparece como ignorado, com o motivo,
+/// para que <c>dotnet test</c> não falhe numa máquina limpa nem finja que passou. Rode
 /// <c>dotnet test --filter Category=Integration</c> para exercitá-lo de propósito.
 /// </para>
 /// </remarks>
@@ -42,14 +42,11 @@ public class SemanticSearchIntegrationTests(ITestOutputHelper output)
     private const string OllamaEndpoint = "http://localhost:11434";
     private const string Model = "qwen3-embedding:4b";
 
-    [Fact]
+    [SkippableFact]
     public async Task Busca_por_prompt_encontra_o_item_certo_pelo_sentido_do_historico()
     {
-        if (await ProbeAsync() is { } motivo)
-        {
-            output.WriteLine($"Ignorado: {motivo}");
-            return;
-        }
+        var motivo = await ProbeAsync();
+        Skip.If(motivo is not null, motivo);
 
         await RecreateDatabaseAsync();
 
