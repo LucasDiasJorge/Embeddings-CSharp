@@ -2,9 +2,9 @@
 
 using Microsoft.EntityFrameworkCore;
 using Microsoft.SemanticKernel.Embeddings;
-using MyPgVectorStore.Data;
-using MyPgVectorStore.Models;
-using MyPgVectorStore.ViewModels;
+using ProductSearch.Data;
+using ProductSearch.Models;
+using ProductSearch.ViewModels;
 using OllamaSharp;
 using Pgvector;
 using Pgvector.EntityFrameworkCore;

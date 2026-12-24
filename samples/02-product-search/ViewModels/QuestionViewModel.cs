@@ -1,3 +1,3 @@
-﻿namespace MyPgVectorStore.ViewModels;
+﻿namespace ProductSearch.ViewModels;
 
 public record QuestionViewModel(string Prompt);

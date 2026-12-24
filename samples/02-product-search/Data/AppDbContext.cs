@@ -1,7 +1,7 @@
 ﻿using Microsoft.EntityFrameworkCore;
-using MyPgVectorStore.Models;
+using ProductSearch.Models;
 
-namespace MyPgVectorStore.Data;
+namespace ProductSearch.Data;
 
 public class AppDbContext(DbContextOptions options) : DbContext(options)
 {

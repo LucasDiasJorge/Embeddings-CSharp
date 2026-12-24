@@ -38,9 +38,9 @@ As ideias podem usar uma arquitetura simples no começo e evoluir sem trocar o n
 8. **Entrega**: expõe API, tela, integração com agente ou processo operacional.
 9. **Avaliação e observabilidade**: registra consulta, latência, resultados, feedback e falhas.
 
-No projeto mais simples, esse fluxo pode ficar em uma API pequena como `MyPgVectorStore`.
+No projeto mais simples, esse fluxo pode ficar em uma API pequena como `samples/02-product-search`.
 Em uma solução maior, mantenha o domínio independente e coloque Ollama, pgvector e EF Core
-em adaptadores de infraestrutura, como já ocorre no projeto `Inventory`. Isso permite rodar
+em adaptadores de infraestrutura, como já ocorre no projeto `Inventory` (`src/`). Isso permite rodar
 casos de uso com fakes, desligar embeddings sem quebrar o domínio e reindexar a projeção sem
 perder o dado original.
 

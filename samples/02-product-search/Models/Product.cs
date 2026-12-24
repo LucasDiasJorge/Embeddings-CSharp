@@ -1,4 +1,4 @@
-﻿namespace MyPgVectorStore.Models;
+﻿namespace ProductSearch.Models;
 
 public class Product
 {

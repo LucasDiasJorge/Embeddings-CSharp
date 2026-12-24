@@ -1,4 +1,4 @@
--- Schema base do MyPgVectorStore (PostgreSQL + pgvector).
+-- Schema base do ProductSearch (PostgreSQL + pgvector).
 -- Equivalente ao mapeamento de AppDbContext.OnModelCreating.
 
 CREATE EXTENSION IF NOT EXISTS vector;

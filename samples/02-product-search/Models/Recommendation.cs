@@ -1,6 +1,6 @@
 ﻿using Pgvector;
 
-namespace MyPgVectorStore.Models;
+namespace ProductSearch.Models;
 
 public class Recomendation
 {

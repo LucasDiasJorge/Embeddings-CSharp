@@ -1,7 +1,7 @@
 ﻿using Microsoft.SemanticKernel.Embeddings;
 using OllamaSharp;
 
-namespace project;
+namespace HelloEmbeddings;
 
 class Program
 {
