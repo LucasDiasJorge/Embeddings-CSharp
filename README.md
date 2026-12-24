@@ -1,119 +1,113 @@
 # Embeddings-CSharp
 
-Estudos e experimentos em C#/.NET sobre **embeddings de texto**, geração local de vetores com **Ollama** e busca semântica usando **pgvector** no PostgreSQL.
+An inventory API in .NET 10 that remembers everything that happened to each item, and answers
+questions about it in natural language, with every answer backed by evidence.
 
-O repositório contém dois projetos:
+## The problem
 
-| Projeto | Descrição |
+Items disappear from stock. The system knows where each item *should* be, but it can't answer
+"what keeps going missing from the warehouse?".
+
+## The solution
+
+Every change to an item writes a line to its history. A stock count compares the system with the
+real world and corrects it. Semantic search, using [Ollama](https://ollama.com/) and
+[pgvector](https://github.com/pgvector/pgvector), runs over that history, all on your machine.
+
+## Example
+
+Three items were registered. The notebook was missing in one count, turned up in another room, was
+returned, and was missing again in the next count. Then we asked:
+
+```json
+{ "prompt": "o que vive sumindo do almoxarifado?", "top": 3 }
+```
+
+First of the three results (some fields omitted; the history is written in Portuguese):
+
+```json
+{
+  "sku": "PAT-001",
+  "name": "Notebook Dell Latitude 5440",
+  "status": "Missing",
+  "score": 0.6002203582535348,
+  "matchCount": 5,
+  "evidence": [
+    {
+      "text": "24/12/2026 às 11:28 — Notebook Dell Latitude 5440 (etiqueta PAT-001) era esperado em Almoxarifado Central A3 (ALM-A3) e não foi encontrado; passou a constar como faltante. Responsável: Ana, auditoria interna. Contagem de inventário 01a2a7cf-5591-7ba9-b5c2-f9d16f20c875. Observação: Esperado na localização auditada e não encontrado.",
+      "score": 0.6002203582535348
+    }
+  ]
+}
+```
+
+The question says "sumindo" (disappearing); the history says "não foi encontrado" (was not found).
+The other two items, which never went missing, scored 0.54 and 0.52.
+[Reproduce this run](docs/semantic-search.md#reproduzindo-o-exemplo).
+
+## How it works
+
+```mermaid
+flowchart LR
+    client([Client]) -->|register, move, count| api[Inventory API]
+    api -->|state + history, same transaction| ledger[(Postgres<br/>item history)]
+    ledger -->|each line narrated as text| ollama[Ollama<br/>qwen3-embedding]
+    ollama -->|vectors| index[(pgvector<br/>rebuildable index)]
+    client -->|question| api
+    api -->|closest events, grouped by item| index
+```
+
+## Quick start
+
+You need the [.NET 10 SDK](https://dotnet.microsoft.com/download) and Docker.
+
+**Without Ollama** (fastest). Everything works except semantic search:
+
+```bash
+git clone https://github.com/LucasDiasJorge/Embeddings-CSharp.git
+cd Embeddings-CSharp
+docker compose up -d --wait postgres
+dotnet run --project src/Inventory.Api -- --Embeddings:Enabled=false
+```
+
+The API is at `http://localhost:5180`. Check it from another terminal:
+
+```bash
+curl http://localhost:5180/openapi/v1.json
+```
+
+**With semantic search.** Stop the API, start Ollama and download the model (2.5 GB, on top of the
+Ollama image, which is 3.5 GB):
+
+```bash
+docker compose up -d --wait
+docker compose exec ollama ollama pull qwen3-embedding:4b
+dotnet run --project src/Inventory.Api
+```
+
+Next: [walk through a full stock count](docs/api.md#fluxo-completo-de-uma-auditoria). Run the tests
+that need no infrastructure with `dotnet test --filter "Category!=Integration"`.
+
+## Design decisions
+
+- **Append-only history.** No code path updates or deletes a history line, and no item changes
+  without writing one. [More](docs/architecture.md#decisões-de-projeto)
+- **Disposable index.** Vectors are derived from the history, so changing models means rebuilding
+  the index, not losing data. [More](docs/semantic-search.md#três-detalhes-que-decidem-a-qualidade)
+- **Works without AI.** With embeddings off, only the search routes answer `409`; an empty list
+  would wrongly suggest that nothing matched. [More](docs/semantic-search.md#sem-ollama)
+- **Evidence in every result.** Each hit carries the events that matched, so a person can check
+  the answer. [More](docs/semantic-search.md#por-que-indexar-o-histórico-e-não-o-cadastro)
+
+## Smaller samples
+
+| Sample | What it teaches |
 |---|---|
-| [`project-base/`](project-base) | Exemplo mínimo em console: gera embeddings de frases usando Ollama + Semantic Kernel e imprime os vetores resultantes. |
-| [`MyPgVectorStore/`](MyPgVectorStore) | API mínima em ASP.NET Core que persiste produtos e recomendações (embeddings) no Postgres via pgvector, com busca por similaridade semântica. |
+| [`01-hello-embeddings`](samples/01-hello-embeddings) | Turning text into vectors with Ollama, in one file |
+| [`02-product-search`](samples/02-product-search) | Storing vectors in Postgres and searching products by meaning |
 
-## Tecnologias
+## Limitations
 
-- .NET 10
-- [Microsoft.SemanticKernel](https://learn.microsoft.com/semantic-kernel/) (conectores Ollama e PgVector)
-- [OllamaSharp](https://github.com/awaescher/OllamaSharp) — cliente para o [Ollama](https://ollama.com/) rodando localmente
-- Entity Framework Core + [Npgsql](https://www.npgsql.org/) + [Pgvector.EntityFrameworkCore](https://github.com/pgvector/pgvector-dotnet)
-- PostgreSQL com a extensão [pgvector](https://github.com/pgvector/pgvector)
-
-## Pré-requisitos
-
-1. **Ollama** instalado e rodando em `http://localhost:11434`, com os modelos de embedding baixados:
-   ```
-   ollama pull nomic-embed-text
-   ollama pull qwen3-embedding:4b
-   ```
-2. **PostgreSQL** com a extensão `vector` disponível (ex.: imagem `pgvector/pgvector`).
-3. **.NET SDK 10.0**.
-
-## project-base
-
-Console app simples que demonstra a geração de embeddings com o modelo `nomic-embed-text`:
-
-```bash
-cd project-base
-dotnet run
-```
-
-## MyPgVectorStore
-
-API que embeda produtos (título, categoria, resumo e descrição) com o modelo `qwen3-embedding:4b` e permite buscar os mais relevantes a partir de uma pergunta em linguagem natural (similaridade de cosseno).
-
-### Configuração
-
-Ajuste a connection string em `MyPgVectorStore/appsettings.json` (ou `appsettings.Development.json`) apontando para o seu Postgres:
-
-```json
-{
-  "ConnectionStrings": {
-    "DefaultConnection": "Host=localhost;Port=5432;Database=EmbeddingEF;Username=postgres;Password=SUA_SENHA"
-  }
-}
-```
-
-> ⚠️ Evite manter credenciais reais versionadas em `appsettings.json`. Prefira [User Secrets](https://learn.microsoft.com/aspnet/core/security/app-secrets) ou variáveis de ambiente em desenvolvimento.
-
-Crie o banco/tabelas (via EF Core ou script SQL) e, se estiver atualizando um banco já existente, rode a migração:
-
-```bash
-psql -d EmbeddingEF -f add_product_id_to_recomendations.sql
-```
-
-Popule dados de exemplo (opcional):
-
-```bash
-psql -d EmbeddingEF -f insert_produtos.sql
-```
-
-### Executando
-
-```bash
-cd MyPgVectorStore
-dotnet run
-```
-
-### Endpoints
-
-| Método | Rota | Descrição |
-|---|---|---|
-| `GET` | `/` | Health check simples ("Hello World!"). |
-| `GET` | `/v1/seed` | Gera embeddings para os produtos que ainda não possuem recomendação (idempotente). |
-| `POST` | `/v1/products` | Cria um produto e já gera sua recomendação/embedding. |
-| `POST` | `/v1/prompt?top=3` | Busca semântica: embeda o prompt e retorna os `top` produtos mais similares por distância de cosseno. |
-
-Exemplo de criação de produto:
-
-```json
-POST /v1/products
-{
-  "title": "ASUS ROG Zephyrus G14",
-  "category": "Notebook para programação e jogos",
-  "summary": "Poder de um desktop em formato compacto.",
-  "description": "Chassi em magnésio, tela OLED 120Hz, 32GB RAM."
-}
-```
-
-Exemplo de busca semântica:
-
-```json
-POST /v1/prompt?top=3
-{
-  "prompt": "notebook bom para jogos e também para programar"
-}
-```
-
-## Estrutura
-
-```
-MyPgVectorStore/
-├── Data/            # AppDbContext (EF Core + mapeamento pgvector)
-├── Models/          # Product, Recomendation
-├── ViewModels/       # DTOs de entrada das rotas
-├── Program.cs        # Configuração e endpoints da API
-└── *.sql             # Scripts de seed e migração manual
-```
-
-## Referências
-
-- [Vídeo de referência sobre embeddings com Ollama](https://www.youtube.com/watch?v=RSpZ9y8JkzA)
+- There is no authentication, and `actor` comes from the client. Don't expose the API as it is.
+- Search ranks by the best matching event, not by how often it happened, and always returns the
+  closest items, even when none is a good match.
