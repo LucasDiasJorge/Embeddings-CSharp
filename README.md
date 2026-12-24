@@ -111,3 +111,7 @@ that need no infrastructure with `dotnet test --filter "Category!=Integration"`.
 - There is no authentication, and `actor` comes from the client. Don't expose the API as it is.
 - Search ranks by the best matching event, not by how often it happened, and always returns the
   closest items, even when none is a good match.
+
+## License
+
+[MIT](LICENSE).
